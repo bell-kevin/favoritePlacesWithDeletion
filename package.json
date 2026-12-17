@@ -21,7 +21,7 @@
     "react": "19.3.1",
     "react-native": "0.89.0",
     "react-native-maps": "1.29.11",
-    "react-native-web": "~0.21.4",
+    "react-native-web": "~0.22.0",
     "react-dom": "19.3.1",
     "@expo/webpack-config": "^19.0.1"
   },
