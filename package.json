@@ -19,7 +19,7 @@
     "expo-sqlite": "~59.0.3",
     "expo-status-bar": "~59.0.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "react-dom": "19.3.1",
     "react-native": "0.89.1",
     "react-native-maps": "1.29.11",
     "react-native-web": "0.22.0"
