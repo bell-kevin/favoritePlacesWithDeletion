@@ -2,135 +2,80 @@ import * as SQLite from 'expo-sqlite';
 
 import { Place } from '../models/place';
 
-const database = SQLite.openDatabase('places.db');
+// expo-sqlite removed openDatabase() and its transaction API, so the
+// database is opened once with the async API and shared by every call.
+let databasePromise;
 
-export function init() {
-  const promise = new Promise((resolve, reject) => {
-    database.transaction((tx) => {
-      tx.executeSql(
-        `CREATE TABLE IF NOT EXISTS places (
-          id INTEGER PRIMARY KEY NOT NULL,
-          title TEXT NOT NULL,
-          imageUri TEXT NOT NULL,
-          address TEXT NOT NULL,
-          lat REAL NOT NULL,
-          lng REAL NOT NULL
-        )`,
-        [],
-        () => {
-          resolve();
-        },
-        (_, error) => {
-          reject(error);
-        }
-      );
+function getDatabase() {
+  if (!databasePromise) {
+    databasePromise = SQLite.openDatabaseAsync('places.db').catch((error) => {
+      databasePromise = undefined;
+      throw error;
     });
-  });
-
-  return promise;
+  }
+  return databasePromise;
 }
 
-export function insertPlace(place) {
-  const promise = new Promise((resolve, reject) => {
-    database.transaction((tx) => {
-      tx.executeSql(
-        `INSERT INTO places (title, imageUri, address, lat, lng) VALUES (?, ?, ?, ?, ?)`,
-        [
-          place.title,
-          place.imageUri,
-          place.address,
-          place.location.lat,
-          place.location.lng,
-        ],
-        (_, result) => {
-          resolve(result);
-        },
-        (_, error) => {
-          reject(error);
-        }
-      );
-    });
-  });
-
-  return promise;
+function toPlace(row) {
+  return new Place(
+    row.title,
+    row.imageUri,
+    { address: row.address, lat: row.lat, lng: row.lng },
+    row.id
+  );
 }
 
-export function fetchPlaces() {
-  const promise = new Promise((resolve, reject) => {
-    database.transaction((tx) => {
-      tx.executeSql(
-        'SELECT * FROM places ORDER BY id DESC ',
-        [],
-        (_, result) => {
-          const places = [];
-
-          for (const dp of result.rows._array) {
-            places.push(
-              new Place(
-                dp.title,
-                dp.imageUri,
-                {
-                  address: dp.address,
-                  lat: dp.lat,
-                  lng: dp.lng,
-                },
-                dp.id
-              )
-            );
-          }
-          resolve(places);
-        },
-        (_, error) => {
-          reject(error);
-        }
-      );
-    });
-  });
-
-  return promise;
+export async function init() {
+  const database = await getDatabase();
+  await database.execAsync(
+    `CREATE TABLE IF NOT EXISTS places (
+      id INTEGER PRIMARY KEY NOT NULL,
+      title TEXT NOT NULL,
+      imageUri TEXT NOT NULL,
+      address TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL
+    )`
+  );
 }
 
-export function fetchPlaceDetails(id) {
-  const promise = new Promise((resolve, reject) => {
-    database.transaction((tx) => {
-      tx.executeSql(
-        'SELECT * FROM places WHERE id = ?',
-        [id],
-        (_, result) => {
-          const dbPlace = result.rows._array[0];
-          const place = new Place(
-            dbPlace.title,
-            dbPlace.imageUri,
-            { lat: dbPlace.lat, lng: dbPlace.lng, address: dbPlace.address },
-            dbPlace.id
-          );
-          resolve(place);
-        },
-        (_, error) => {
-          reject(error);
-        }
-      );
-    });
-  });
-
-  return promise;
+export async function insertPlace(place) {
+  const database = await getDatabase();
+  return database.runAsync(
+    'INSERT INTO places (title, imageUri, address, lat, lng) VALUES (?, ?, ?, ?, ?)',
+    [
+      place.title,
+      place.imageUri,
+      place.address,
+      place.location.lat,
+      place.location.lng,
+    ]
+  );
 }
 
-export function deleteFirstPlace() {
-  const promise = new Promise((resolve, reject) => {
-    database.transaction((tx) => {
-      tx.executeSql(
-        `DELETE FROM places WHERE id = (SELECT MAX(id) FROM places)`,
-        [],
-        (_, result) => {
-          resolve(result);
-        },
-        (_, error) => {
-          reject(error);
-        }
-      );
-    });
-  });
+export async function fetchPlaces() {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync(
+    'SELECT * FROM places ORDER BY id DESC'
+  );
+  return rows.map(toPlace);
+}
 
-  return promise;
+export async function fetchPlaceDetails(id) {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync(
+    'SELECT * FROM places WHERE id = ?',
+    [id]
+  );
+  if (!row) {
+    throw new Error(`No place found with id ${id}`);
+  }
+  return toPlace(row);
+}
+
+export async function deleteFirstPlace() {
+  const database = await getDatabase();
+  return database.runAsync(
+    'DELETE FROM places WHERE id = (SELECT MAX(id) FROM places)'
+  );
 }
