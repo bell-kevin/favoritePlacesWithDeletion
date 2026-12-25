@@ -15,7 +15,7 @@
     "expo": "~59.0.5",
     "expo-image-picker": "~59.0.1",
     "expo-location": "~59.0.3",
-    "expo-splash-screen": "~59.0.3",
+    "expo-splash-screen": "~59.0.5",
     "expo-sqlite": "~59.0.3",
     "expo-status-bar": "~59.0.0",
     "react": "19.3.0",
